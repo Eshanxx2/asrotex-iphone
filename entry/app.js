@@ -1,4 +1,4 @@
-// Asrotex প্রবেশ ও খাবারের কুপন — Firebase সংস্করণ (আলাদা ডেটা: entry* কালেকশন)
+// Asrotex প্রবেশ ও খাবারের কুপন — Firebase সংস্করণ (দুটি অ্যাপের একই ডেটা: entry* কালেকশন)
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {
   getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged,
@@ -329,14 +329,14 @@ const MODE_LABEL = { entry: "প্রবেশ", exit: "বের হওয়�
 function setMode(mode) {
   currentMode = mode;
   lastScanText = "";
-  $("modeEntry").classList.toggle("active", mode === "entry");
-  $("modeExit").classList.toggle("active", mode === "exit");
-  $("modeFood").classList.toggle("active", mode === "food");
+  ["modeEntry","modeExit","modeFood"].forEach((id) => {
+    const b = $(id); if (b) b.classList.toggle("active", id === "mode" + mode[0].toUpperCase() + mode.slice(1));
+  });
   $("scanBtn").textContent = "QR স্ক্যান করুন — " + MODE_LABEL[mode];
 }
-$("modeEntry").onclick = () => setMode("entry");
-$("modeExit").onclick = () => setMode("exit");
-$("modeFood").onclick = () => setMode("food");
+if ($("modeEntry")) $("modeEntry").onclick = () => setMode("entry");
+if ($("modeExit")) $("modeExit").onclick = () => setMode("exit");
+if ($("modeFood")) $("modeFood").onclick = () => setMode("food");
 
 let deviceId = localStorage.getItem("asrotex-entry-device-id");
 if (!deviceId) {
@@ -543,7 +543,7 @@ $("scanBtn").onclick = async () => {
         // যাচাই বা কণ্ঠ চললে পরের স্ক্যানও নেওয়া হবে না।
         if (scanGateBusy || Date.now() < scanCooldownUntil) return;
         lastScanText = text; lastScanSeenAt = Date.now();
-        const m = /^ASROTEX2:(\d+):(.+)$/.exec(text.trim());
+        const m = /^ASROTEX[12]:(\d+):(.+)$/.exec(text.trim());
         if (!m) {
           scanGateBusy = true;
           feedbackBad();
@@ -1316,32 +1316,24 @@ function buildPages() {
 // ---------- লাইভ কুপন তথ্য (সব ফোনে একই, সঙ্গে সঙ্গে) ----------
 function renderStatsFromCache() {
   const total = couponsCache.size;
-  if (APP_KIND === "food") {
-    let used = 0;
-    couponsCache.forEach((c) => { if (c.used) used++; });
-    if ($("statTotal")) $("statTotal").textContent = toBn(total);
-    if ($("statUsed")) $("statUsed").textContent = toBn(used);
-    if ($("statLeft")) $("statLeft").textContent = toBn(Math.max(0, total - used));
-  } else {
-    let inside = 0, food = 0;
-    couponsCache.forEach((c) => { if (c.inside) inside++; if (c.foodUsed) food++; });
-    if ($("statTotal")) $("statTotal").textContent = toBn(total);
-    if ($("statInside")) $("statInside").textContent = toBn(inside);
-    if ($("statOutside")) $("statOutside").textContent = toBn(Math.max(0, total - inside));
-    if ($("statFood")) $("statFood").textContent = toBn(food);
-  }
+  let inside = 0, food = 0;
+  couponsCache.forEach((c) => { if (c.inside) inside++; if (c.foodUsed) food++; });
+  if ($("statTotal")) $("statTotal").textContent = toBn(total);
+  if ($("statInside")) $("statInside").textContent = toBn(inside);
+  if ($("statOutside")) $("statOutside").textContent = toBn(Math.max(0, total - inside));
+  if ($("statFood")) $("statFood").textContent = toBn(food);
+  if ($("statUsed")) $("statUsed").textContent = toBn(food);
+  if ($("statLeft")) $("statLeft").textContent = toBn(Math.max(0, total - food));
 }
 function renderRecentFromCache() {
   const list = $("recentList");
   if (!list) return;
   const rows = Array.from(couponsCache.values())
-    .filter((c) => APP_KIND === "food" ? c.usedAt : c.lastAt)
-    .sort((a, b) => tsMs(APP_KIND === "food" ? b.usedAt : b.lastAt) -
-                     tsMs(APP_KIND === "food" ? a.usedAt : a.lastAt))
+    .filter((c) => c.lastAt)
+    .sort((a, b) => tsMs(b.lastAt) - tsMs(a.lastAt))
     .slice(0, 10);
-  list.innerHTML = rows.length ? rows.map((c) => APP_KIND === "food"
-    ? `<li><span>কুপন ${toBn(c.number)}</span><span>${fmtTime(c.usedAt)}</span></li>`
-    : `<li><span>কুপন ${toBn(c.number)} — ${MODE_LABEL[c.lastAction] || ""}</span><span>${fmtTime(c.lastAt)}</span></li>`
+  list.innerHTML = rows.length ? rows.map((c) =>
+    `<li><span>কুপন ${toBn(c.number)} — ${MODE_LABEL[c.lastAction] || ""}</span><span>${fmtTime(c.lastAt)}</span></li>`
   ).join("") : "<li>এখনো কোনো স্ক্যান হয়নি</li>";
 }
 function startCouponsListener() {
@@ -1463,9 +1455,7 @@ function renderDeviceList() {
   list.innerHTML = devicesCache.map((d) => {
     const v = d.data, c = deviceCounts(d.id);
     const name = v.name || "";
-    const counts = APP_KIND === "entry"
-      ? `${t("cntEntry")}: ${fmtNum(c.entry)} • ${t("cntExit")}: ${fmtNum(c.exit)} • ${t("cntFood")}: ${fmtNum(c.food)}`
-      : `${t("cntFood")}: ${fmtNum(c.food)}`;
+    const counts = `${t("cntEntry")}: ${fmtNum(c.entry)} • ${t("cntExit")}: ${fmtNum(c.exit)} • ${t("cntFood")}: ${fmtNum(c.food)}`;
     return `<div class="device">
       <div class="dev-id">${name ? esc(name) : t("phone")} <span class="dev-short">(${esc(d.id.slice(0, 8))}…${d.id === deviceId ? " • " + t("thisPhone") : ""})</span></div>
       <div class="row dev-name-row">
@@ -1533,8 +1523,8 @@ function renderArchives() {
     return `<div class="device">
       <div class="dev-id">${esc(when)}</div>
       ${t("rTotal")}: ${fmtNum(a.totals ? a.totals.total : 0)} •
-      ${APP_KIND === "entry" ? t("rUsed") + ": " + fmtNum(a.totals ? a.totals.inside : 0) + " • " : ""}
-      ${t("rFood")}: ${fmtNum(a.totals ? (APP_KIND === "entry" ? a.totals.food : a.totals.used) : 0)}
+      ${t("rUsed")}: ${fmtNum(a.totals ? (a.totals.inside || 0) : 0)} •
+      ${t("rFood")}: ${fmtNum(a.totals ? (a.totals.food != null ? a.totals.food : a.totals.used || 0) : 0)}
       <br>
       <button class="block-btn unblock arc-view" data-i="${i}" type="button">${t("viewArchive")}</button>
       <button class="block-btn unblock arc-pdf" data-i="${i}" type="button">PDF</button>
@@ -1562,7 +1552,7 @@ function startSuperListeners() {
       scanCounts = {};
       snap.forEach((d) => {
         const s = d.data();
-        const mode = APP_KIND === "food" ? "food" : (s.mode || "food");
+        const mode = s.mode || "food";
         if (!scanCounts[s.deviceId]) scanCounts[s.deviceId] = { entry: 0, exit: 0, food: 0 };
         if (scanCounts[s.deviceId][mode] != null) scanCounts[s.deviceId][mode]++;
       });
@@ -1601,9 +1591,7 @@ function archiveReportHtml(a) {
     .toLocaleString("bn-BD");
   const devRows = (a.devices || []).map((d) =>
     `<tr><td>${esc(d.name || d.id.slice(0, 8))}</td>` +
-    (APP_KIND === "entry"
-      ? `<td>${d.entry || 0}</td><td>${d.exit || 0}</td><td>${d.food || 0}</td>`
-      : `<td>${d.food || 0}</td>`) +
+    `<td>${d.entry || 0}</td><td>${d.exit || 0}</td><td>${d.food || 0}</td>` +
     `<td>${d.scanOk || 0}</td><td>${d.scanBad || 0}</td></tr>`).join("");
   const couponRows = String(a.coupons || "").split("\n").filter(Boolean).map((line) => {
     const p = line.split("|");
@@ -1616,13 +1604,11 @@ function archiveReportHtml(a) {
     <p>Complete করা হয়েছে: ${esc(when)}</p>
     <h2>মোট হিসাব</h2>
     <p>মোট কুপন: ${totals.total || 0}` +
-    (APP_KIND === "entry"
-      ? ` • শেষে ভেতরে: ${totals.inside || 0} • বাইরে: ${totals.outside || 0} • খাবার হয়েছে: ${totals.food || 0}`
-      : ` • খাবার দেওয়া হয়েছে: ${totals.used || 0} • বাকি ছিল: ${totals.left || 0}`) +
+    ` • শেষে ভেতরে: ${totals.inside || 0} • বাইরে: ${totals.outside != null ? totals.outside : (totals.total || 0) - (totals.inside || 0)} • খাবার হয়েছে: ${totals.food != null ? totals.food : totals.used || 0}` +
     `</p>
     <h2>ফোন অনুযায়ী হিসাব</h2>
     <table><tr><th>ফোন</th>` +
-    (APP_KIND === "entry" ? "<th>প্রবেশ</th><th>বের হওয়া</th><th>খাবার</th>" : "<th>খাবার</th>") +
+    "<th>প্রবেশ</th><th>বের হওয়া</th><th>খাবার</th>" +
     `<th>সফল স্ক্যান</th><th>বাতিল</th></tr>${devRows}</table>
     <h2>কুপন অনুযায়ী অবস্থা</h2>
     <table><tr><th>নম্বর</th><th>অবস্থা</th><th>সময়</th></tr>${couponRows}</table>
@@ -1755,7 +1741,7 @@ async function completeEvent() {
     const counts = {};
     scanSnap.forEach((d) => {
       const s = d.data();
-      const mode = APP_KIND === "food" ? "food" : (s.mode || "food");
+      const mode = s.mode || "food";
       if (!counts[s.deviceId]) counts[s.deviceId] = { entry: 0, exit: 0, food: 0 };
       if (counts[s.deviceId][mode] != null) counts[s.deviceId][mode]++;
     });
@@ -1769,31 +1755,23 @@ async function completeEvent() {
       });
     });
     const lines = [];
-    let inside = 0, food = 0, used = 0;
+    let inside = 0, food = 0;
     couponSnap.forEach((d) => {
       const c = d.data();
-      if (APP_KIND === "entry") {
-        if (c.inside) inside++;
-        if (c.foodUsed) food++;
-        const state = (c.inside ? "ভেতরে" : "বাইরে") +
-          (c.foodUsed ? ", খাবার হয়েছে" : ", খাবার হয়নি");
-        const times = [c.enteredAt ? "প্রবেশ " + fmtTime(c.enteredAt) : "",
-          c.exitedAt ? "বের " + fmtTime(c.exitedAt) : "",
-          c.foodAt ? "খাবার " + fmtTime(c.foodAt) : ""].filter(Boolean).join("; ");
-        lines.push(c.number + "|" + state + "|" + times);
-      } else {
-        if (c.used) used++;
-        lines.push(c.number + "|" + (c.used ? "খাবার দেওয়া হয়েছে" : "ব্যবহার হয়নি") +
-          "|" + (c.usedAt ? fmtTime(c.usedAt) : ""));
-      }
+      if (c.inside) inside++;
+      if (c.foodUsed) food++;
+      const state = (c.inside ? "ভেতরে" : "বাইরে") +
+        (c.foodUsed ? ", খাবার হয়েছে" : ", খাবার হয়নি");
+      const times = [c.enteredAt ? "প্রবেশ " + fmtTime(c.enteredAt) : "",
+        c.exitedAt ? "বের " + fmtTime(c.exitedAt) : "",
+        c.foodAt ? "খাবার " + fmtTime(c.foodAt) : ""].filter(Boolean).join("; ");
+      lines.push(c.number + "|" + state + "|" + times);
     });
     const total = couponSnap.size;
     const archive = {
       type: "archive", app: APP_KIND,
       createdAt: serverTimestamp(), createdAtMs: Date.now(),
-      totals: APP_KIND === "entry"
-        ? { total, inside, outside: total - inside, food }
-        : { total, used, left: total - used },
+      totals: { total, inside, outside: total - inside, food, used: food, left: total - food },
       devices, coupons: lines.join("\n"),
       mealLine: settings.mealLine || ""
     };
