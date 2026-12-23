@@ -288,6 +288,25 @@ let settings = { appOn: true, announcement: "", mealLine: "দুপুরের
 let deviceBlocked = false;
 let currentView = "scan";
 let scanner = null, scanning = false;
+let scanPageOpen = false;
+function openScanPage() {
+  scanPageOpen = true;
+  document.querySelectorAll(".stats, .tabs, .mode-row").forEach((el) => { el.hidden = true; });
+  $("scanBtn").hidden = true;
+  $("scanPage2").hidden = false;
+  const t = $("scanPageTitle");
+  if (t) t.textContent = $("scanBtn").textContent;
+  window.scrollTo(0, 0);
+}
+async function closeScanPage() {
+  if (!scanPageOpen) return;
+  await stopScanner();
+  scanPageOpen = false;
+  $("scanPage2").hidden = true;
+  document.querySelectorAll(".stats, .tabs, .mode-row").forEach((el) => { el.hidden = false; });
+  $("scanBtn").hidden = false;
+  window.scrollTo(0, 0);
+}
 // যাচাই ও কণ্ঠের ঘোষণা শেষ না হলে পরের স্ক্যান নেওয়া হবে না; তারপর অল্প বিরতি
 let scanGateBusy = false, scanCooldownUntil = 0, lastScanText = "", lastScanSeenAt = 0;
 const SCAN_BUFFER_MS = 800;
@@ -328,7 +347,7 @@ function showView(name) {
   updateOverlays();
 }
 $("tabScan").onclick = () => showView("scan");
-$("tabList").onclick = () => showView("list");
+$("tabList").onclick = async () => { await closeScanPage(); showView("list"); };
 $("adminBtn").onclick = () => { if (lockState.unlocked) showPage("admin"); };
 
 // ---------- হিসাব ----------
@@ -464,6 +483,7 @@ $("searchBtn").onclick = async () => {
 // ক্যামেরা স্ক্যান
 $("scanBtn").onclick = async () => {
   if (scanning) return;
+  openScanPage();
   $("reader").hidden = false;
   $("stopScanBtn").hidden = false;
   scanner = scanner || new Html5Qrcode("reader");
@@ -506,6 +526,8 @@ async function stopScanner() {
   $("reader").hidden = true; $("stopScanBtn").hidden = true;
 }
 $("stopScanBtn").onclick = stopScanner;
+const scanBackBtn = $("scanBackBtn");
+if (scanBackBtn) scanBackBtn.onclick = () => closeScanPage();
 const soundTestBtn = $("soundTestBtn");
 if (soundTestBtn) soundTestBtn.onclick = () => playClips(["success.mp3"]);
 
@@ -1070,6 +1092,7 @@ function handleBack() {
   if (currentPage === "super" && superSub) { showSub("super", null); return true; }
   if (currentPage === "admin" && adminSub) { showSub("admin", null); return true; }
   if (currentPage !== "home") return goBackPage();
+  if (scanPageOpen) { closeScanPage(); return true; }
   if (currentView === "list") { showView("scan"); return true; }
   return false;
 }
