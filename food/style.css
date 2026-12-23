@@ -224,3 +224,8 @@ button:disabled { opacity: .55; }
 .scan-page-title{font-weight:800;color:#0b2a5b;font-size:18px}
 
 [hidden]{display:none!important}
+
+.stats4 { grid-template-columns: 1fr 1fr 1fr 1fr; gap: 8px; }
+.stats4 .stat-num { font-size: 24px; }
+.stats4 .stat-label { font-size: 12.5px; }
+.stat-food .stat-num { color: #d97706; }

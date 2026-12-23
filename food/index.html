@@ -42,10 +42,11 @@
   সেটআপ বাকি আছে: config.js ফাইলে Firebase-এর তথ্য বসান (README দেখুন)।
 </div>
 
-<section class="stats">
+<section class="stats stats4">
   <div class="stat stat-total"><div class="stat-num" id="statTotal">০</div><div class="stat-label">মোট কুপন</div></div>
-  <div class="stat stat-used"><div class="stat-num" id="statUsed">০</div><div class="stat-label">ব্যবহৃত</div></div>
-  <div class="stat stat-left"><div class="stat-num" id="statLeft">০</div><div class="stat-label">বাকি</div></div>
+  <div class="stat stat-left"><div class="stat-num" id="statInside">০</div><div class="stat-label">ভেতরে</div></div>
+  <div class="stat stat-used"><div class="stat-num" id="statOutside">০</div><div class="stat-label">বাইরে</div></div>
+  <div class="stat stat-food"><div class="stat-num" id="statFood">০</div><div class="stat-label">খাবার হয়েছে</div></div>
 </section>
 
 <nav class="tabs">
@@ -56,7 +57,7 @@
 <main>
   <!-- স্ক্যান -->
   <section id="viewScan" class="view">
-    <button id="scanBtn" class="scan-btn" type="button">QR স্ক্যান করুন</button>
+    <button id="scanBtn" class="scan-btn" type="button">QR স্ক্যান করুন — খাবার</button>
     <div id="scanPage2" hidden>
     <div class="scan-page-head"><button id="scanBackBtn" class="ghost-btn" type="button">‹ ফিরে যান</button><span id="scanPageTitle" class="scan-page-title"></span></div>
     <div id="reader" class="reader" hidden></div>
@@ -87,7 +88,7 @@
       <div id="searchResult" class="result" hidden></div>
     </div>
     <div class="card">
-      <h2>সদ্য ব্যবহৃত কুপন</h2>
+      <h2>সদ্য স্ক্যান</h2>
       <ul id="recentList" class="recent-list"></ul>
     </div>
   </section>
