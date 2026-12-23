@@ -233,3 +233,8 @@ button:disabled { opacity: .55; }
 .dev-name-row { margin: 8px 0; }
 .dev-name-row input { margin-bottom: 0; }
 .device .block-btn { margin-right: 6px; }
+
+.scan-page-head{display:flex;align-items:center;gap:10px;margin:14px 0}
+.scan-page-title{font-weight:800;color:#0b2a5b;font-size:18px}
+
+[hidden]{display:none!important}
